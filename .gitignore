@@ -1,0 +1,12 @@
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+.aistudio/
+bun.lock
+metadata.json
+.DS_Store
+*.log
+.env*
+!.env.example
