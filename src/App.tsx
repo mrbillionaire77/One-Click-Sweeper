@@ -33,6 +33,7 @@ import {
 } from '@/features/wizard/types';
 import {
   isDocsAppRoute,
+  isXpubAppRoute,
   routeToHash,
   useHashRoute,
   type AppRoute,
@@ -52,6 +53,7 @@ import {
 } from '@/schemas/sweeper.schema';
 
 const DocsShell = lazy(() => import('@/features/docs/DocsShell'));
+const XpubShell = lazy(() => import('@/features/xpub/XpubShell'));
 
 const THEME_STORAGE_KEY = 'one-click-sweeper:theme';
 
@@ -311,6 +313,17 @@ function WizardWorkspace({
       () => handleFullWipe(false),
     );
   }, [isExecuting, isScanning, hasLoadedSecrets, isWiped, handleFullWipe, onGuardChange]);
+
+  // Clear wizard leave guard & busy indicator cleanly on route unmount
+  useEffect(() => {
+    return () => {
+      onBusyChange(false);
+      onGuardChange(
+        () => false,
+        () => {},
+      );
+    };
+  }, [onBusyChange, onGuardChange]);
 
   const navigateStep = (next: WizardStep) => {
     setStep(next);
@@ -765,25 +778,46 @@ function WizardWorkspace({
               />
             )}
 
-            {/* Subtle, understated Beginner Guide prompt (matching One-Click-Key) */}
-            <a
-              href={routeToHash('/docs')}
-              onClick={(event) => {
-                event.preventDefault();
-                onNavigate('/docs');
-              }}
-              className="group flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]/60 px-4 py-3 text-xs sm:text-sm hover:border-[var(--border-strong)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-            >
-              <span className="text-[var(--muted-foreground)]">{t.guidePrompt.text}</span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] group-hover:underline underline-offset-4">
-                <span>{t.guidePrompt.cta}</span>
-                {dir === 'rtl' ? (
-                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                ) : (
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                )}
-              </span>
-            </a>
+            {/* Subtle, understated Beginner Guide & Offline xpub Tool prompts */}
+            <div className="space-y-3">
+              <a
+                href={routeToHash('/docs')}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate('/docs');
+                }}
+                className="group flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]/60 px-4 py-3 text-xs sm:text-sm hover:border-[var(--border-strong)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                <span className="text-[var(--muted-foreground)]">{t.guidePrompt.text}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] group-hover:underline underline-offset-4">
+                  <span>{t.guidePrompt.cta}</span>
+                  {dir === 'rtl' ? (
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                </span>
+              </a>
+
+              <a
+                href={routeToHash('/xpub')}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate('/xpub');
+                }}
+                className="group flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)]/60 px-4 py-3 text-xs sm:text-sm hover:border-[var(--border-strong)] hover:bg-[var(--surface)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              >
+                <span className="text-[var(--muted-foreground)]">{t.xpubPrompt.text}</span>
+                <span className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] group-hover:underline underline-offset-4">
+                  <span>{t.xpubPrompt.cta}</span>
+                  {dir === 'rtl' ? (
+                    <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                </span>
+              </a>
+            </div>
           </div>
         </div>
       </main>
@@ -854,6 +888,14 @@ function AppShell() {
       {isDocsAppRoute(route) ? (
         <Suspense fallback={<DocsLoadingFallback />}>
           <DocsShell route={route} onNavigate={(r) => navigate(r)} />
+        </Suspense>
+      ) : isXpubAppRoute(route) ? (
+        <Suspense fallback={<DocsLoadingFallback />}>
+          <XpubShell
+            onNavigate={(r) => navigate(r)}
+            onBusyChange={setIsSessionBusy}
+            onGuardChange={handleGuardChange}
+          />
         </Suspense>
       ) : (
         <WizardWorkspace

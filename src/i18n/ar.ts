@@ -30,6 +30,10 @@ export const ar: Translations = {
     text: 'جديد على سحب محافظ EVM الهرمية؟',
     cta: 'اتبع دليل المبتدئين خطوة بخطوة',
   },
+  xpubPrompt: {
+    text: 'تحتاج محفظة استقبال أو مفتاح xpub على مستوى التغيير لخادمك؟',
+    cta: 'افتح مولّد ومستخرج xpub دون إنترنت',
+  },
   steps: {
     step1Short: 'الإعداد',
     step2Short: 'الفحص والاختيار',
@@ -276,6 +280,7 @@ export const ar: Translations = {
   footer: {
     licenseNotice: 'رخصة MIT · مفتوح المصدر',
     beginnerGuide: 'دليل المبتدئين',
+    xpubTool: 'مولّد xpub',
     maintainedBy: 'تطوير وصيانة',
     sourceCode: 'الكود المصدري',
   },

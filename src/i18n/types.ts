@@ -31,6 +31,10 @@ export interface Translations {
     text: string;
     cta: string;
   };
+  xpubPrompt: {
+    text: string;
+    cta: string;
+  };
   steps: {
     step1Short: string;
     step2Short: string;
@@ -241,6 +245,7 @@ export interface Translations {
   footer: {
     licenseNotice: string;
     beginnerGuide: string;
+    xpubTool: string;
     maintainedBy: string;
     sourceCode: string;
   };

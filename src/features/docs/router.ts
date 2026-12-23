@@ -7,7 +7,7 @@ export type DocsRoute =
   | '/docs/setup/3'
   | '/docs/setup/4';
 
-export type AppRoute = '/' | DocsRoute;
+export type AppRoute = '/' | '/xpub' | DocsRoute;
 
 export interface NavigateOptions {
   bypassGuard?: boolean;
@@ -23,6 +23,9 @@ const VALID_DOCS_ROUTES = new Set<DocsRoute>([
 
 export function parseHashRoute(hash: string): AppRoute {
   const cleaned = hash.replace(/^#/, '').replace(/\/+$/, '') || '/';
+  if (cleaned === '/xpub') {
+    return '/xpub';
+  }
   if (VALID_DOCS_ROUTES.has(cleaned as DocsRoute)) {
     return cleaned as DocsRoute;
   }
@@ -34,7 +37,11 @@ export function routeToHash(route: AppRoute): string {
 }
 
 export function isDocsAppRoute(route: AppRoute): route is DocsRoute {
-  return route !== '/';
+  return VALID_DOCS_ROUTES.has(route as DocsRoute);
+}
+
+export function isXpubAppRoute(route: AppRoute): route is '/xpub' {
+  return route === '/xpub';
 }
 
 export function useHashRoute() {

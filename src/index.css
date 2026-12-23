@@ -127,11 +127,11 @@
   --muted-foreground: #A69F95;
   --border: #282522;
   --border-strong: #3D3833;
-  --accent: #A47148;
-  --accent-hover: #8B5E3C;
+  --accent: #B5845B;
+  --accent-hover: #9E6E47;
   --accent-foreground: #0D0D0D;
   --accent-subtle: #241C16;
-  --ring: #A47148;
+  --ring: #B5845B;
   --destructive: #F87171;
   --destructive-subtle: #2A1414;
   --warning: #FBBF24;
@@ -187,6 +187,16 @@
 .bidi-ltr {
   direction: ltr;
   unicode-bidi: isolate;
+}
+
+.secret-textarea-masked {
+  -webkit-text-security: disc;
+}
+
+@supports not (-webkit-text-security: disc) {
+  .secret-textarea-masked {
+    filter: blur(5px);
+  }
 }
 
 /* Guarantees 0ms instant Dark/Light theme switching with zero color/border fade */

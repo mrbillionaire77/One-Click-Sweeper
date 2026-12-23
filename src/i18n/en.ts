@@ -30,6 +30,10 @@ export const en: Translations = {
     text: 'New to EVM HD wallet sweeping?',
     cta: 'Follow the step-by-step beginner guide',
   },
+  xpubPrompt: {
+    text: 'Need a receiving HD wallet or Change-level xpub for your backend?',
+    cta: 'Open offline xpub Generator & Extractor',
+  },
   steps: {
     step1Short: 'Setup',
     step2Short: 'Scan & Select',
@@ -279,6 +283,7 @@ export const en: Translations = {
   footer: {
     licenseNotice: 'MIT License · Open Source',
     beginnerGuide: 'Beginner Guide',
+    xpubTool: 'xpub Generator',
     maintainedBy: 'Maintained by',
     sourceCode: 'Source Repository',
   },

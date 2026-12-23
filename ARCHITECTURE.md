@@ -6,7 +6,7 @@ This document defines the runtime architecture, trust boundaries, cryptographic 
 
 ## 1. High-Level Architecture & Trust Boundaries
 
-One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction signing inside a dedicated Web Worker (bundled as a self-contained classic IIFE). The main UI thread never persists secret material and never receives derived private keys back from the worker.
+One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction signing inside a dedicated Web Worker (bundled as a self-contained classic IIFE). The main UI thread never persists secret material and never receives derived private keys back from the worker. The companion **`#/xpub`** route (`src/features/xpub/`) is additionally lazy-loaded with its own dedicated 0-network classic IIFE worker (`xpub.worker.ts`) that exports strictly Change-level `m/44'/60'/0'/0` `xpub` strings (never `xprv`) for backend `deriveChild(i)` derivation.
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -166,7 +166,8 @@ On every transition, a public-only checkpoint (`batchId`, `networkEnv`, `chainId
 │   ├── crypto/                      # Web Worker, worker-engine, hd-vault, networks, bigint math
 │   ├── features/
 │   │   ├── docs/                    # Isolated lazy-loaded #/docs guide (0 worker coupling)
-│   │   └── wizard/                  # 4-step responsive sweeper wizard + StepRail
+│   │   ├── wizard/                  # 4-step responsive sweeper wizard + StepRail
+│   │   └── xpub/                    # Isolated lazy-loaded #/xpub offline worker & UI (0 network, 0 xprv)
 │   ├── hooks/                       # useOnlineStatus, usePWAInstall
 │   ├── i18n/                        # Typed English LTR + Arabic RTL dictionaries
 │   ├── lib/                         # cn(), lightweight evm-utils, batch storage, formatters

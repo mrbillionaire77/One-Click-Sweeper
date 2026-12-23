@@ -37,6 +37,17 @@ export function AppFooter({ onNavigate }: AppFooterProps) {
                 {t.footer.beginnerGuide}
               </a>
               <span aria-hidden="true">·</span>
+              <a
+                href={routeToHash('/xpub')}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onNavigate('/xpub');
+                }}
+                className="font-medium text-[var(--foreground)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] rounded-sm"
+              >
+                {t.footer.xpubTool}
+              </a>
+              <span aria-hidden="true">·</span>
             </>
           )}
 
