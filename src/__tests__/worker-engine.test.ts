@@ -1490,4 +1490,191 @@ describe('Worker Engine — Mocked JSON-RPC Integration & Safety Gates', () => {
       /treasury address cannot be the same as the active gas funder/i,
     );
   });
+
+  it('v1.2.0 Treasury Integrity (Native): decodes signed raw tx via parseTransaction and verifies exact treasury recipient, value, and chainId', async () => {
+    const nativeBalance = 1_000_000_000_000_000_000n; // 1 BNB
+    const baseFeeWei = 1_000_000_000n; // 1 Gwei
+    const priorityFeeWei = 100_000_000n; // 0.1 Gwei
+    const capturedRawTxs: Hex[] = [];
+    const sentHashes = new Set<string>();
+
+    const { engine, messages } = makeEngine((method, params) => {
+      if (method === 'eth_chainId') return toHex(56);
+      if (method === 'eth_getBlockByNumber') return makeBlock(baseFeeWei);
+      if (method === 'eth_maxPriorityFeePerGas') return toHex(priorityFeeWei);
+      if (method === 'eth_getBalance') return toHex(nativeBalance);
+      if (method === 'eth_getTransactionCount') return toHex(7);
+      if (method === 'eth_sendRawTransaction') {
+        const rawTx = params[0] as Hex;
+        capturedRawTxs.push(rawTx);
+        const hash = keccak256(rawTx);
+        sentHashes.add(hash);
+        return hash;
+      }
+      if (method === 'eth_getTransactionReceipt') {
+        const hash = params[0] as Hex;
+        if (sentHashes.has(hash)) {
+          return makeSuccessReceipt(hash, ADDR_1, TREASURY);
+        }
+        return null;
+      }
+      throw new Error(`Unhandled ${method}`);
+    });
+
+    await seedSessionVault(engine, messages, {
+      chainId: 56,
+      assetMode: 'native',
+      tokenAddress: undefined,
+      tokenDecimals: 18,
+    });
+
+    await engine.handleMessage({
+      id: 'exec-treasury-integrity-native',
+      type: 'EXECUTE',
+      payload: {
+        rpcUrl: 'https://bsc-dataseed.binance.org',
+        chainId: 56,
+        networkName: 'BNB Smart Chain',
+        nativeSymbol: 'BNB',
+        assetMode: 'native',
+        tokenDecimals: 18,
+        treasuryAddress: TREASURY,
+        gasFunderMode: 'index0',
+        funderAddress: ADDR_0,
+        maxGweiCapWei: '10000000000',
+        erc20GasLimit: '65000',
+        nativeGasLimit: '21000',
+        l1DataFeeBufferWei: '0',
+        items: [
+          {
+            index: 1,
+            derivationPath: "m/44'/60'/0'/0/1",
+            address: ADDR_1,
+            initialStatus: 'PENDING_GAS',
+            sweepableAmountRaw: '999900000000000000',
+            gasDeficitWei: '0',
+          },
+        ],
+      },
+    });
+
+    expect(capturedRawTxs).toHaveLength(1);
+    const parsed = parseTransaction(capturedRawTxs[0]);
+    expect(parsed.to?.toLowerCase()).toBe(TREASURY.toLowerCase());
+    expect(parsed.chainId).toBe(56);
+    expect(parsed.gas).toBe(21_000n);
+    expect(parsed.nonce).toBe(7);
+    expect(parsed.data === undefined || parsed.data === '0x').toBe(true);
+
+    const effectiveMaxFee = parsed.maxFeePerGas ?? parsed.gasPrice ?? 0n;
+    expect(effectiveMaxFee).toBeGreaterThan(0n);
+    expect(parsed.value).toBe(nativeBalance - 21_000n * effectiveMaxFee);
+
+    const lastUpdate = messages
+      .filter(
+        (m): m is Extract<WorkerResponse, { type: 'EXECUTE_ITEM_UPDATE' }> =>
+          m.type === 'EXECUTE_ITEM_UPDATE',
+      )
+      .pop();
+    expect(lastUpdate?.payload.status).toBe('DONE');
+  });
+
+  it('v1.2.0 Treasury Integrity (ERC-20): decodes signed raw tx calldata via parseTransaction + decodeFunctionData and verifies exact token contract, treasury recipient, amount, and chainId', async () => {
+    const tokenBalance = 250_000_000n; // 250 USDC (6 decimals)
+    const ethBalance = 50_000_000_000_000_000n; // 0.05 ETH (plenty for gas, no top-up needed)
+    const baseFeeWei = 100_000_000n; // 0.1 Gwei
+    const priorityFeeWei = 10_000_000n;
+    const capturedRawTxs: Hex[] = [];
+    const sentHashes = new Set<string>();
+
+    const { engine, messages } = makeEngine((method, params) => {
+      if (method === 'eth_chainId') return toHex(8453);
+      if (method === 'eth_getBlockByNumber') return makeBlock(baseFeeWei);
+      if (method === 'eth_maxPriorityFeePerGas') return toHex(priorityFeeWei);
+      if (method === 'eth_getBalance') return toHex(ethBalance);
+      if (method === 'eth_call') return encodeUint256(tokenBalance);
+      if (method === 'eth_estimateGas') return toHex(60_000n);
+      if (method === 'eth_getTransactionCount') return toHex(3);
+      if (method === 'eth_sendRawTransaction') {
+        const rawTx = params[0] as Hex;
+        capturedRawTxs.push(rawTx);
+        const hash = keccak256(rawTx);
+        sentHashes.add(hash);
+        return hash;
+      }
+      if (method === 'eth_getTransactionReceipt') {
+        const hash = params[0] as Hex;
+        if (sentHashes.has(hash)) {
+          return makeSuccessReceipt(hash, ADDR_1, TOKEN_ADDR);
+        }
+        return null;
+      }
+      throw new Error(`Unhandled ${method}`);
+    });
+
+    await seedSessionVault(engine, messages, {
+      chainId: 8453,
+      rpcUrl: 'https://mainnet.base.org',
+      networkName: 'Base Mainnet',
+      nativeSymbol: 'ETH',
+      assetMode: 'erc20',
+      tokenAddress: TOKEN_ADDR,
+      tokenDecimals: 6,
+    });
+
+    await engine.handleMessage({
+      id: 'exec-treasury-integrity-erc20',
+      type: 'EXECUTE',
+      payload: {
+        rpcUrl: 'https://mainnet.base.org',
+        chainId: 8453,
+        networkName: 'Base Mainnet',
+        nativeSymbol: 'ETH',
+        assetMode: 'erc20',
+        tokenAddress: TOKEN_ADDR,
+        tokenDecimals: 6,
+        treasuryAddress: TREASURY,
+        gasFunderMode: 'index0',
+        funderAddress: ADDR_0,
+        maxGweiCapWei: '10000000000',
+        erc20GasLimit: '65000',
+        nativeGasLimit: '21000',
+        l1DataFeeBufferWei: '15000000000000',
+        items: [
+          {
+            index: 1,
+            derivationPath: "m/44'/60'/0'/0/1",
+            address: ADDR_1,
+            initialStatus: 'PENDING_GAS',
+            sweepableAmountRaw: tokenBalance.toString(),
+            gasDeficitWei: '0',
+          },
+        ],
+      },
+    });
+
+    expect(capturedRawTxs).toHaveLength(1);
+    const parsed = parseTransaction(capturedRawTxs[0]);
+    expect(parsed.to?.toLowerCase()).toBe(TOKEN_ADDR.toLowerCase());
+    expect(parsed.chainId).toBe(8453);
+    expect(parsed.value ?? 0n).toBe(0n);
+    expect(parsed.nonce).toBe(3);
+    expect(parsed.data).toBeDefined();
+
+    const decoded = decodeFunctionData({
+      abi: erc20Abi,
+      data: parsed.data!,
+    });
+    expect(decoded.functionName).toBe('transfer');
+    expect((decoded.args[0] as Address).toLowerCase()).toBe(TREASURY.toLowerCase());
+    expect(decoded.args[1]).toBe(tokenBalance);
+
+    const lastUpdate = messages
+      .filter(
+        (m): m is Extract<WorkerResponse, { type: 'EXECUTE_ITEM_UPDATE' }> =>
+          m.type === 'EXECUTE_ITEM_UPDATE',
+      )
+      .pop();
+    expect(lastUpdate?.payload.status).toBe('DONE');
+  });
 });

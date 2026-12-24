@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
-import { createXpubWorkerEngine, sanitizeXpubErrorMessage } from './xpub-engine';
+import { createXpubWorkerEngine } from './xpub-engine';
+import { sanitizeXpubErrorMessage } from './xpub-errors';
 import type { XpubWorkerRequest, XpubWorkerResponse } from './xpub-types';
 
 const workerScope = self as unknown as DedicatedWorkerGlobalScope;

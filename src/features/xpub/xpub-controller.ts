@@ -1,5 +1,5 @@
 import XpubWorker from './xpub.worker?worker';
-import { sanitizeXpubErrorMessage } from './xpub-engine';
+import { sanitizeXpubErrorMessage } from './xpub-errors';
 import type {
   XpubCreateResult,
   XpubErrorCode,
@@ -46,6 +46,9 @@ export class XpubWorkerController {
   }
 
   private teardownBrokenWorker(w: XpubWorkerLike): void {
+    w.onmessage = null;
+    w.onerror = null;
+    w.onmessageerror = null;
     try {
       w.terminate();
     } catch {
@@ -59,8 +62,12 @@ export class XpubWorkerController {
   private ensureWorker(): XpubWorkerLike {
     if (!this.worker) {
       const w = this.createWorker();
-      w.onmessage = (event) => this.handleMessage(event.data);
+      w.onmessage = (event) => {
+        if (this.worker !== w) return;
+        this.handleMessage(event.data);
+      };
       w.onerror = (event) => {
+        if (this.worker !== w) return;
         const reject = this.activeReject;
         this.clearPending();
         this.teardownBrokenWorker(w);
@@ -72,6 +79,7 @@ export class XpubWorkerController {
         );
       };
       w.onmessageerror = () => {
+        if (this.worker !== w) return;
         const reject = this.activeReject;
         this.clearPending();
         this.teardownBrokenWorker(w);
@@ -146,18 +154,70 @@ export class XpubWorkerController {
     });
   }
 
-  public wipeAndTerminate(): void {
+  /**
+   * Race-free acknowledged worker wipe:
+   * 1. Synchronously detaches the current worker so any immediate subsequent request spawns a fresh worker.
+   * 2. Cancels any pending request on the detached worker.
+   * 3. Sends `{ id: wipeId, type: 'WIPE' }` and awaits matching `{ id: wipeId, type: 'WIPED' }`
+   *    (bounded by `timeoutMs`) before terminating the detached worker. Always resolves cleanly.
+   */
+  public wipeAndTerminate(timeoutMs = 1_500): Promise<void> {
+    const oldWorker = this.worker;
+    this.worker = null;
+
     const reject = this.activeReject;
     this.clearPending();
     reject?.(new XpubWorkerError('CANCELLED', 'Session wiped and offline worker terminated'));
-    if (this.worker) {
-      try {
-        this.worker.postMessage({ id: 'wipe', type: 'WIPE' });
-      } catch {
-        // Ignore if already terminated
-      }
-      this.worker.terminate();
-      this.worker = null;
+
+    if (!oldWorker) {
+      return Promise.resolve();
     }
+
+    oldWorker.onmessage = null;
+    oldWorker.onerror = null;
+    oldWorker.onmessageerror = null;
+
+    const wipeId = this.nextId('wipe');
+
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      let timer: ReturnType<typeof setTimeout> | null = null;
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        oldWorker.onmessage = null;
+        oldWorker.onerror = null;
+        oldWorker.onmessageerror = null;
+        try {
+          oldWorker.terminate();
+        } catch {
+          // Ignore if already terminated
+        }
+        resolve();
+      };
+
+      oldWorker.onmessage = (event: MessageEvent<XpubWorkerResponse>) => {
+        const msg = event.data;
+        if (msg && msg.type === 'WIPED' && msg.id === wipeId) {
+          finish();
+        }
+      };
+      oldWorker.onerror = () => finish();
+      oldWorker.onmessageerror = () => finish();
+
+      const safeTimeout = Number.isFinite(timeoutMs) && timeoutMs >= 0 ? timeoutMs : 1_500;
+      timer = setTimeout(finish, safeTimeout);
+
+      try {
+        oldWorker.postMessage({ id: wipeId, type: 'WIPE' });
+      } catch {
+        finish();
+      }
+    });
   }
 }

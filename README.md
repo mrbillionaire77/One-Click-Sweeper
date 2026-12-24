@@ -19,7 +19,7 @@ Built as an independent sibling project to [`One-Click-Key`](https://github.com/
 - **Resumable Zero-Secret State & Testnet Sandbox**: Auto-saves public-only checkpoints (`index`, `address`, `status`, `txHash`) to `localStorage` with Zod `.strict()` JSON export/import and unconditional mempool-verified `gasTxHash`/`sweepTxHash` resume (preventing double-funding or duplicate sweeps). Switch to **Testnet** in Step 1 (`Base Sepolia` / `BSC Testnet`) with a separate test wallet to rehearse live end-to-end sweeps before touching mainnet funds.
 - **Memory Wipe & Secret Lifecycle**: One-click **Wipe Memory & Reset** overwrites sensitive `Uint8Array` buffers (`fill(0)`), clears volatile React state, terminates the Web Worker, sanitizes worker error messages before `postMessage`, and supports opt-in active clipboard clearing.
 - **Bilingual Arabic RTL & English LTR + Isolated Interactive Guide**: Full RTL/LTR experience with strict `dir="ltr"` BiDi isolation on hex addresses, hashes, paths, and numbers, lean `latin` + `arabic` `.woff2` local fonts, and a lazy-loaded `#/docs` 4-lesson beginner's guide powered exclusively by static demo data.
-- **Isolated Offline `xpub` Generator & Extractor (`#/xpub`)**: Lazy-loaded, 100% offline tool running inside its own dedicated classic IIFE Web Worker (`0` network requests, `0` storage, zero `xprv` export). Generates 12/24-word receiving HD wallets or extracts the Change-level `xpub` (`m/44'/60'/0'/0`, empty BIP-39 passphrase `""`) with `#0`–`#4` verification addresses and explicit backend `deriveChild(i)` integration guidance.
+- **Isolated Offline `xpub` Generator & Extractor (`#/xpub`)**: Lazy-loaded, 100% offline tool running inside its own dedicated classic IIFE Web Worker (`0` outbound network requests, zero secret persistence, zero `xprv` export; shared shell UI preferences `one-click-sweeper:theme` / `one-click-sweeper:locale` and PWA static asset precaching remain strictly non-secret). Generates 12/24-word receiving HD wallets or extracts the Change-level `xpub` (`m/44'/60'/0'/0`, empty BIP-39 passphrase `""`), wipes BIP-32 private key buffers immediately before deriving `#0`–`#4` verification addresses purely from the public `xpub`, and provides explicit backend `deriveChild(i)` integration guidance.
 
 ---
 
@@ -37,7 +37,7 @@ npm run typecheck   # TypeScript strict type verification
 npm run lint        # Typecheck + static security & CSP policy audit
 npm run test        # Vitest unit, math, schema, worker & docs test suite
 npm run build       # Production Vite + PWA bundle
-npm audit           # Read-only dependency security audit
+npm audit --omit=dev # Production runtime dependency audit (enforced in CI)
 ```
 
 ---

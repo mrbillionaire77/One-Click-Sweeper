@@ -6,7 +6,7 @@ This document defines the runtime architecture, trust boundaries, cryptographic 
 
 ## 1. High-Level Architecture & Trust Boundaries
 
-One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction signing inside a dedicated Web Worker (bundled as a self-contained classic IIFE). The main UI thread never persists secret material and never receives derived private keys back from the worker. The companion **`#/xpub`** route (`src/features/xpub/`) is additionally lazy-loaded with its own dedicated 0-network classic IIFE worker (`xpub.worker.ts`) that exports strictly Change-level `m/44'/60'/0'/0` `xpub` strings (never `xprv`) for backend `deriveChild(i)` derivation.
+One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction signing inside a dedicated Web Worker (bundled as a self-contained classic IIFE). The main UI thread never persists secret material (shared shell `localStorage` stores only `one-click-sweeper:theme`, `one-click-sweeper:locale`, and public-only wizard checkpoints `one-click-sweeper:batch:v1`, while Workbox precaches static app assets only with `runtimeCaching: []` disabling runtime network caching) and never receives derived private keys back from the worker. The companion **`#/xpub`** route (`src/features/xpub/`) is lazy-loaded with its own dedicated 0-network classic IIFE worker (`xpub.worker.ts`) and dependency-free error module (`xpub-errors.ts`), exports strictly Change-level `m/44'/60'/0'/0` `xpub` strings (never `xprv`), wipes seed + `@scure/bip32` `_privateKey` fields before deriving `#0`–`#4` previews strictly from the public `xpub`, and terminates via a race-free acknowledged `WIPE` → `WIPED` handshake.
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -55,7 +55,7 @@ One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction 
 
 ## 2. HD Derivation & Key Zeroing Flow
 
-1. User enters a 12-word or 24-word BIP-39 mnemonic in Step 1 (validated client-side for word count and checksum, never persisted or logged).
+1. User enters a 12-word or 24-word BIP-39 mnemonic in Step 1 (held transiently in main-thread React state/DOM while editing and validated client-side for word count and checksum, never persisted or logged; migrating Step 1 secret inputs to uncontrolled refs is tracked as `H-01` for `v1.3.0`).
 2. When scanning or executing, the controller sends the mnemonic into the dedicated Web Worker (`SCAN` / `EXECUTE`) and immediately clears raw mnemonic inputs once scanning completes or upon wipe.
 3. Inside the Worker:
    - `mnemonicToSeedSync(mnemonic)` yields a 64-byte `Uint8Array` seed.
@@ -63,8 +63,9 @@ One-Click Sweeper isolates all seed phrases, HD derivation, and raw transaction 
    - Each index `i` derives child `m/44'/60'/0'/0/i`.
    - For scanning, only the public compressed key → EIP-55 checksummed EVM address is retained; child private key bytes are immediately zeroed (`child.privateKey.fill(0)`).
    - For signing a transaction, the worker derives child `i` on demand, converts the 32-byte private key into a transient signing account, signs the EIP-155 transaction locally, broadcasts the raw signed transaction, and immediately executes `privBytes.fill(0)` in a `finally` block.
+   - In `#/xpub` (`xpub-engine.ts`), Phase 1 zeroes `seed` and calls `wipePrivateData()` on `root` and `changeNode` (zeroing internal `_privateKey` fields; `_chainCode` relies on JS GC / worker `terminate()`) before Phase 2 derives preview addresses purely from `HDKey.fromExtendedKey(xpub).deriveChild(i)` via `decompressSecp256k1PublicKey` + `publicKeyToAddress`.
 4. On **Wipe Memory & Reset** (or `WIPE` command / unmount):
-   - The Worker zeroes the master seed buffer, extended key bytes, and optional custom gas-funder private key buffer (`Uint8Array.fill(0)`), clears internal references, and the main thread calls `worker.terminate()`.
+   - The Worker zeroes the master seed buffer, extended key private bytes, and optional custom gas-funder private key buffer, clears internal references, and the main thread calls `worker.terminate()` (with `#/xpub` awaiting the acknowledged `WIPED` reply or bounded timeout before terminating the detached worker).
 
 ---
 

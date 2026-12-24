@@ -68,7 +68,7 @@ export default function XpubShell({
     if (clearClipboard && typeof navigator !== 'undefined' && navigator.clipboard) {
       void navigator.clipboard.writeText('').catch(() => {});
     }
-    controllerRef.current?.wipeAndTerminate();
+    void controllerRef.current?.wipeAndTerminate();
     setResult(null);
     setExtractInput('');
     setShowExtractInput(false);
@@ -80,6 +80,28 @@ export default function XpubShell({
     setIsWiped(true);
   }, []);
 
+  const handleModeChange = useCallback(
+    (next: 'create' | 'extract') => {
+      if (isWorking || next === mode) {
+        return;
+      }
+      if (hasSensitiveState) {
+        void controllerRef.current?.wipeAndTerminate();
+      }
+      setResult(null);
+      setExtractInput('');
+      setShowExtractInput(false);
+      setShowMnemonic(false);
+      setBackupConfirmed(false);
+      setCopiedXpub(false);
+      setErrorMessage(null);
+      setClearClipboardOnWipe(false);
+      setIsWiped(false);
+      setMode(next);
+    },
+    [hasSensitiveState, isWorking, mode],
+  );
+
   // Terminate offline worker and clear timers/guards on unmount
   useEffect(() => {
     const ctrl = controllerRef.current;
@@ -87,7 +109,7 @@ export default function XpubShell({
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
       }
-      ctrl?.wipeAndTerminate();
+      void ctrl?.wipeAndTerminate();
       onBusyChange(false);
       onGuardChange(
         () => false,
@@ -172,7 +194,7 @@ export default function XpubShell({
   };
 
   const canCopyXpub =
-    result !== null && (result.mode === 'extract' || backupConfirmed);
+    !isWorking && result !== null && (result.mode === 'extract' || backupConfirmed);
 
   const handleCopyXpub = () => {
     if (!result || !canCopyXpub || typeof navigator === 'undefined' || !navigator.clipboard) {
@@ -240,12 +262,10 @@ export default function XpubShell({
           type="button"
           role="tab"
           aria-selected={mode === 'create'}
-          onClick={() => {
-            setMode('create');
-            setErrorMessage(null);
-          }}
+          disabled={isWorking}
+          onClick={() => handleModeChange('create')}
           className={cn(
-            'min-h-[44px] rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+            'min-h-[44px] rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
             mode === 'create'
               ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
               : 'text-[var(--muted-foreground)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]',
@@ -257,12 +277,10 @@ export default function XpubShell({
           type="button"
           role="tab"
           aria-selected={mode === 'extract'}
-          onClick={() => {
-            setMode('extract');
-            setErrorMessage(null);
-          }}
+          disabled={isWorking}
+          onClick={() => handleModeChange('extract')}
           className={cn(
-            'min-h-[44px] rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
+            'min-h-[44px] rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]',
             mode === 'extract'
               ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
               : 'text-[var(--muted-foreground)] hover:bg-[var(--surface-muted)] hover:text-[var(--foreground)]',
